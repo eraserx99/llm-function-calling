@@ -1,143 +1,311 @@
 # LLM Function Calling Demo
 
-A Go demonstration of how Large Language Models (LLMs) can act as intelligent agents that call external functions to retrieve real-world data.
+A Go-based demonstration of LLM function calling capabilities using Claude 3.5 Sonnet via OpenRouter, featuring both direct function tools and MCP (Model Context Protocol) server integration.
 
-## Features
+## 🌟 Features
 
-- 🤖 Uses Claude 3.5 Sonnet as the AI agent
-- 🔧 Demonstrates function calling capabilities
-- 🌦️ Retrieves real-time weather data
-- 📊 Shows transparent function execution
-- 🎯 Educational CLI tool for understanding LLM agents
+- **LLM Function Calling**: Demonstrates how Claude can intelligently call functions based on natural language queries
+- **Weather Tool**: Real-time weather data from National Weather Service (completely free, no API key)
+- **MCP Datetime Server**: Standalone MCP server providing timezone-aware datetime information
+- **SSE Transport**: Server-Sent Events for efficient client-server communication
+- **Smart Tool Selection**: LLM automatically chooses appropriate tools based on user queries
+- **Fallback Support**: Automatic fallback from SSE to stdio transport
 
-## Prerequisites
+## 📋 Prerequisites
 
-- Go 1.20 or higher
-- OpenRouter API key to access Claude models
+- Go 1.21+ (tested with 1.25.1)
+- OpenRouter API key for Claude access
+- No additional API keys required (weather and datetime are free)
 
-## Setup
+## 🚀 Quick Start
 
-1. Clone the repository:
+### 1. Clone and Build
+
 ```bash
+# Clone the repository
 git clone https://github.com/steve/llm-function-calling.git
 cd llm-function-calling
+
+# Build the main application
+go build -o llm-demo .
+
+# Build the MCP datetime server
+cd mcp-datetime-server
+go build -o datetime-server .
+cd ..
 ```
 
-2. Install dependencies:
+### 2. Set up OpenRouter API Key
+
 ```bash
-go mod tidy
+export OPENROUTER_API_KEY="your-api-key-here"
 ```
 
-3. Set up your API key:
+Get your API key from [OpenRouter](https://openrouter.ai/)
+
+### 3. Start the MCP Datetime Server (Optional but Recommended)
+
 ```bash
-export OPENROUTER_API_KEY="your-openrouter-api-key"
+# Option 1: Use the startup script
+./start-datetime-server.sh
+
+# Option 2: Run manually
+cd mcp-datetime-server
+./datetime-server -transport sse -port 8080
 ```
 
-To get an API key:
-- **OpenRouter API Key**: Sign up at https://openrouter.ai/ for access to Claude models
+The server will run on `http://localhost:8080/sse`
 
-## Usage
+### 4. Run Example Queries
 
-### Basic usage with default query:
 ```bash
-go run .
+# Weather only
+./llm-demo -query "What's the weather in Jupiter, FL?"
+
+# Datetime only
+./llm-demo -query "What time is it in New York?"
+
+# Combined query
+./llm-demo -query "What's the current time and weather in Jupiter, FL?"
+
+# Default query (if no -query flag provided)
+./llm-demo
 ```
 
-This will ask: "How is the weather in Jupiter, FL today?"
+## 🏗️ Architecture
 
-### Custom query:
-```bash
-go run . -query "What's the weather like in London, UK?"
 ```
-
-### Build and run:
-```bash
-go build -o llm-demo
-./llm-demo -query "Tell me about the weather in Paris, France"
+┌─────────────────────────────────────────────────┐
+│                User Query                        │
+│         "What's the time and weather             │
+│              in Jupiter, FL?"                    │
+└────────────────────┬────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────┐
+│             Main Application                     │
+│               (llm-demo)                         │
+│                                                  │
+│  ┌──────────────────────────────────────────┐  │
+│  │         Claude 3.5 Sonnet                │  │
+│  │         (via OpenRouter)                 │  │
+│  └────────────┬──────────┬──────────────────┘  │
+│               │          │                      │
+│         Tool Calls    Tool Calls                │
+│               │          │                      │
+│               ▼          ▼                      │
+│  ┌─────────────────┐  ┌──────────────────┐    │
+│  │  Weather Tool   │  │   MCP Client     │    │
+│  │  (Built-in)     │  │                  │    │
+│  └────────┬────────┘  └────────┬─────────┘    │
+└───────────┼────────────────────┼───────────────┘
+            │                    │
+            ▼                    │ SSE/stdio
+┌─────────────────────┐          ▼
+│  National Weather   │   ┌──────────────────┐
+│   Service API       │   │  MCP Datetime    │
+│  (weather.gov)      │   │     Server       │
+└─────────────────────┘   │  (Port 8080)     │
+                          └──────────────────┘
 ```
 
 ## How It Works
 
-1. **User Query**: You ask a natural language question about weather
-2. **AI Processing**: Claude analyzes your query and determines it needs weather data
-3. **Function Call**: Claude calls the `get_weather` function with the location
-4. **Data Retrieval**: The function fetches real weather data from the National Weather Service (weather.gov)
-5. **Response Generation**: Claude incorporates the data into a natural language response
+1. **User Query**: Natural language input requesting datetime and/or weather
+2. **Claude Analysis**: LLM determines which tools to call based on the query
+3. **Tool Execution**:
+   - Weather queries → Direct function call to National Weather Service
+   - Datetime queries → MCP protocol call to datetime server (via SSE or stdio)
+   - Combined queries → Both tools called in sequence
+4. **Connection Flow**:
+   - Main app first attempts SSE connection to `http://localhost:8080/sse`
+   - If SSE server is running, uses efficient HTTP-based communication
+   - If SSE fails, falls back to stdio transport (spawns subprocess)
+5. **Response Integration**: Claude combines results into natural language response
 
-## Example Output
+## 📊 Example Output
 
 ```
 🤖 LLM Function Calling Demo
 =============================
-User Query: How is the weather in Jupiter, FL today?
+User Query: What's the current time and weather of Jupiter, FL?
 
-📤 Sending query to Claude Sonnet...
+📤 Sending query to Claude via OpenRouter...
+✅ Successfully connected to MCP datetime server via SSE at http://localhost:8080
 
-🔧 Claude wants to call a function:
+🔧 Claude wants to call functions:
+
+   Function: get_datetime
+   Arguments: {"location": "Jupiter, FL"}
+   ⚡ Executing function...
+   ✅ Function executed successfully!
+   📊 Result: {"datetime":"Sunday, September 21, 2025 at 3:28:42 PM EDT"...}
+
    Function: get_weather
-   Arguments: {"location":"Jupiter, FL"}
-
-⚡ Executing function...
-✅ Function executed successfully!
-
-📊 Function Result:
-Weather for Jupiter, FL:
-Period: This Afternoon
-Temperature: 76°F
-Conditions: Partly Cloudy
-Wind: 10 mph E
-Details: Partly cloudy skies with comfortable temperatures and light easterly winds.
+   Arguments: {"location": "Jupiter, FL"}
+   ⚡ Executing function...
+   ✅ Function executed successfully!
+   📊 Result: Weather for Jupiter, FL: 84°F, Chance Showers...
 
 📤 Sending function results back to Claude...
 
 🎯 Claude's Final Response:
 ============================
-The weather in Jupiter, Florida this afternoon is looking quite nice! It's currently 76°F with partly cloudy conditions. There's a light 10 mph breeze coming from the east, making it feel comfortable. The partly cloudy skies and pleasant temperature make it great weather for outdoor activities!
+In Jupiter, Florida right now:
+
+**Time**: It's currently Sunday, September 21, 2025 at 3:28 PM EDT
+- Timezone: Eastern Daylight Time (UTC-4)
+- Daylight Saving Time is active
+
+**Weather**: 84°F with a chance of showers and thunderstorms
+- Conditions: Mostly cloudy
+- Wind: Northeast at 15 mph, gusts up to 21 mph
+- Chance of precipitation: 40%
 ```
 
-## Project Structure
+## 📦 Project Structure
 
 ```
-.
-├── main.go         # Main CLI application with Claude integration
-├── weather.go      # Weather function implementation
-├── go.mod          # Go module file
-├── go.sum          # Go module checksums
-└── README.md       # This file
+llm-function-calling/
+├── main.go                     # Main application with LLM orchestration
+├── weather.go                  # Weather tool implementation
+├── mcp-datetime-server/
+│   ├── main.go                # MCP datetime server
+│   └── datetime-server        # Compiled binary (git-ignored)
+├── start-datetime-server.sh    # Server startup script
+├── specs/                      # Feature specifications
+│   └── 003-i-would-like/      # MCP server specification
+├── go.mod                      # Go module definition
+├── go.sum                      # Go module checksums
+├── .gitignore                  # Git ignore rules
+├── README.md                   # This file
+├── MCP-DATETIME-README.md      # MCP server documentation
+└── llm-demo                    # Main binary (git-ignored)
 ```
 
-## Architecture
+## 🔧 Available Tools
 
-The demo showcases the interaction between:
-- **LLM Agent** (Claude 3.5 Sonnet via OpenRouter): Understands queries and orchestrates function calls
-- **Function Registry**: Defines available functions the agent can use
-- **Function Handlers**: Execute actual operations (National Weather Service API calls)
-- **Response Pipeline**: Combines function results with AI reasoning
+### 1. Weather Tool (`get_weather`)
+- **Source**: National Weather Service API
+- **Coverage**: All US locations
+- **Features**: Temperature, conditions, wind, detailed forecasts
+- **No API key required**
 
-## Development
+### 2. Datetime Tool (`get_datetime`)
+- **Protocol**: MCP (Model Context Protocol)
+- **Transport**: SSE or stdio
+- **Features**: Current time, timezone info, DST awareness
+- **Coverage**: Major US cities
 
-### Run tests:
+### Supported Locations
+
+#### Weather (All US locations via NWS)
+- Nationwide coverage using coordinates lookup
+
+#### Datetime (Major US cities)
+- **East Coast**: New York NY, Miami FL, Jupiter FL, Orlando FL, Tampa FL, Buffalo NY
+- **West Coast**: Los Angeles CA, San Francisco CA, San Diego CA, Seattle WA
+- **Central**: Chicago IL, Houston TX, Dallas TX, Austin TX
+- **Mountain**: Denver CO, Phoenix AZ
+
+## 🛠️ Configuration
+
+### MCP Server Options
+
+```bash
+# Run with SSE transport (recommended for production)
+./mcp-datetime-server/datetime-server -transport sse -port 8080
+
+# Run with stdio transport (for embedded use)
+./mcp-datetime-server/datetime-server -transport stdio
+```
+
+### Environment Variables
+
+- `OPENROUTER_API_KEY`: Required for Claude API access
+- `MCP_DATETIME_PORT`: Optional, defaults to 8080
+
+## 🔌 MCP Transport Modes
+
+### SSE (Server-Sent Events)
+- **Pros**: Separate process, resource sharing, persistent server
+- **Use Case**: Production deployments, multiple clients
+- **Port**: 8080 (configurable)
+
+### Stdio
+- **Pros**: Simple, no network setup, embedded operation
+- **Use Case**: Development, single client, testing
+- **Fallback**: Automatic when SSE unavailable
+
+## 🐛 Troubleshooting
+
+### MCP Connection Issues
+1. **SSE Connection Failed**: Ensure the MCP server is running on port 8080
+2. **Port Already in Use**: Change port with `-port` flag
+3. **Fallback to Stdio**: Check logs for automatic fallback messages
+
+### API Issues
+1. **OpenRouter API Key**: Ensure `OPENROUTER_API_KEY` is set
+2. **Rate Limits**: Check OpenRouter dashboard for usage
+3. **Tool Errors**: Review function result messages for details
+
+## 🧪 Development
+
+### Running Tests
 ```bash
 go test ./...
 ```
 
-### Format code:
+### Building for Different Platforms
 ```bash
-go fmt ./...
+# Linux
+GOOS=linux GOARCH=amd64 go build -o llm-demo .
+
+# Windows
+GOOS=windows GOARCH=amd64 go build -o llm-demo.exe .
+
+# macOS (Intel)
+GOOS=darwin GOARCH=amd64 go build -o llm-demo .
+
+# macOS (Apple Silicon)
+GOOS=darwin GOARCH=arm64 go build -o llm-demo .
 ```
 
-### Lint:
-```bash
-go vet ./...
-```
+### Adding New Tools
 
-## Limitations
+1. **Direct Tool**: Add to `FunctionCallHandler` in `main.go`
+2. **MCP Tool**: Extend the MCP server with new tool definitions
+3. **Register**: Add tool definition to the `tools` array
 
-- Currently supports only weather queries for US locations (by design for demonstration)
-- Uses OpenRouter as a proxy to access Claude models
-- Requires internet connection for API calls
-- Supports limited predefined locations (Jupiter FL, Miami FL, New York NY, Los Angeles CA, Chicago IL)
+## 📚 Technical Details
 
-## License
+### Technologies Used
+- **Language**: Go 1.25.1
+- **LLM**: Claude 3.5 Sonnet (via OpenRouter)
+- **MCP SDK**: v0.6.0
+- **Weather API**: National Weather Service (weather.gov)
+- **Transport**: SSE (Server-Sent Events) / stdio
 
-MIT
+### Message Flow
+1. User query → Main application
+2. Main app → OpenRouter → Claude 3.5 Sonnet
+3. Claude analyzes and returns tool calls
+4. Main app executes tools (direct or via MCP)
+5. Tool results → Claude for final response
+6. Natural language response → User
+
+## 📄 License
+
+[Add your license here]
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit pull requests.
+
+## 📞 Support
+
+For issues, questions, or suggestions, please open an issue on GitHub.
+
+---
+
+Built with ❤️ using Go and Claude
