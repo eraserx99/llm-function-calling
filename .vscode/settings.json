@@ -1,0 +1,27 @@
+{
+  "go.testEnvFile": "${workspaceFolder}/.env",
+  "go.toolsEnvVars": {
+    "GOOS": "darwin",
+    "GOARCH": "arm64"
+  },
+  "go.lintTool": "golangci-lint",
+  "go.lintOnSave": "workspace",
+  "go.formatTool": "gofmt",
+  "go.useLanguageServer": true,
+  "go.buildOnSave": "workspace",
+  "go.vetOnSave": "workspace",
+  "[go]": {
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "explicit"
+    }
+  },
+  "go.testFlags": ["-v", "-race"],
+  "go.coverOnSave": false,
+  "files.exclude": {
+    "**/.git": true,
+    "**/.DS_Store": true,
+    "**/llm-demo": true,
+    "**/mcp-datetime-server/datetime-server": true
+  }
+}

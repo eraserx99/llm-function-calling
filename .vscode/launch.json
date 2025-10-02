@@ -1,0 +1,78 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Main Application",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "args": [
+        "-query",
+        "What's the current time and weather in Jupiter, FL?"
+      ]
+    },
+    {
+      "name": "Run Main Application (No Args)",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "name": "Run Main Application (Custom Query)",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "args": [
+        "-query",
+        "${input:customQuery}"
+      ]
+    },
+    {
+      "name": "Run MCP Datetime Server (SSE)",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/mcp-datetime-server",
+      "envFile": "${workspaceFolder}/.env",
+      "args": [
+        "-transport",
+        "sse",
+        "-port",
+        "8080"
+      ]
+    },
+    {
+      "name": "Run MCP Datetime Server (Stdio)",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/mcp-datetime-server",
+      "envFile": "${workspaceFolder}/.env",
+      "args": [
+        "-transport",
+        "stdio"
+      ]
+    },
+    {
+      "name": "Attach to Running Process",
+      "type": "go",
+      "request": "attach",
+      "mode": "local",
+      "processId": "${command:pickProcess}"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "customQuery",
+      "type": "promptString",
+      "description": "Enter your custom query",
+      "default": "What's the weather in Jupiter, FL?"
+    }
+  ]
+}

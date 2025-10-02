@@ -1,0 +1,105 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Main Application",
+      "type": "shell",
+      "command": "go",
+      "args": [
+        "build",
+        "-o",
+        "llm-demo",
+        "."
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "Build MCP Datetime Server",
+      "type": "shell",
+      "command": "go",
+      "args": [
+        "build",
+        "-o",
+        "mcp-datetime-server/datetime-server",
+        "./mcp-datetime-server"
+      ],
+      "group": "build",
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "Build All",
+      "dependsOn": ["Build Main Application", "Build MCP Datetime Server"],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Tests",
+      "type": "shell",
+      "command": "go",
+      "args": ["test", "-v", "-race", "./..."],
+      "group": "test",
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "Run Tests (Verbose)",
+      "type": "shell",
+      "command": "go",
+      "args": ["test", "-v", "-race", "-count=1", "./..."],
+      "group": "test",
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "Go Vet",
+      "type": "shell",
+      "command": "go",
+      "args": ["vet", "./..."],
+      "group": "test",
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "Go Fmt",
+      "type": "shell",
+      "command": "gofmt",
+      "args": ["-w", "."],
+      "group": "none",
+      "problemMatcher": []
+    },
+    {
+      "label": "Go Mod Tidy",
+      "type": "shell",
+      "command": "go",
+      "args": ["mod", "tidy"],
+      "group": "none",
+      "problemMatcher": []
+    },
+    {
+      "label": "Start MCP Server (Background)",
+      "type": "shell",
+      "command": "./start-datetime-server.sh",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^(.*)$",
+          "file": 1
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^.*Starting.*",
+          "endsPattern": "^.*Server started.*"
+        }
+      }
+    },
+    {
+      "label": "Lint (golangci-lint)",
+      "type": "shell",
+      "command": "golangci-lint",
+      "args": ["run"],
+      "group": "test",
+      "problemMatcher": ["$go"]
+    }
+  ]
+}

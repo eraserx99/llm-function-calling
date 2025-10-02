@@ -29,10 +29,17 @@ go.sum.bak
 
 # IDE specific files
 .idea/
-.vscode/
 *.swp
 *.swo
 *~
+
+# VS Code - allow configuration files but ignore workspace state
+!.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
 
 # OS specific files
 .DS_Store
@@ -42,6 +49,7 @@ Thumbs.db
 .env
 .env.local
 *.env
+!.env.example
 
 # Log files
 *.log
